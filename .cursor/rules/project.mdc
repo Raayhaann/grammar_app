@@ -1,0 +1,12 @@
+---
+description: Rules for the grammar checker project
+alwaysApply: true
+---
+
+- PLAN.md is the source of truth. Implement only the step I ask for, then stop.
+- Use the code in PLAN.md exactly as written. If you think it needs a change, tell me why first.
+- Windows, PowerShell, Python virtual environment in .venv. Run Python as `python` after activation.
+- Do not add libraries that are not in requirements.txt, and do not change its versions.
+- The app must work with no internet once the model is downloaded. Never call an online API.
+- Keep the code simple. I must be able to explain every line in a presentation.
+- After each step, run the check listed for it and show me the real output.
