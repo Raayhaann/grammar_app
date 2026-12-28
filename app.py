@@ -9,6 +9,7 @@ import gradio as gr
 
 from grammar_app.baseline import RuleBasedCorrector
 from grammar_app.corrector import GrammarCorrector
+from grammar_app.diagram_page import build_diagram_page
 from grammar_app.diff_utils import edit_table, highlight
 
 MAX_CHARS = 3000
@@ -51,7 +52,14 @@ def check(text: str, compare: bool):
 
 
 # System fonts only, so the page looks the same with no internet.
-theme = gr.themes.Default(font=["Arial", "sans-serif"], font_mono=["Consolas", "monospace"])
+theme = gr.themes.Default(
+    font=["Segoe UI", "Arial", "sans-serif"], font_mono=["Consolas", "monospace"],
+    primary_hue="emerald",
+).set(
+    button_primary_background_fill="#f7d56b", button_primary_background_fill_dark="#f7d56b",
+    button_primary_background_fill_hover="#ffe28a", button_primary_background_fill_hover_dark="#ffe28a",
+    button_primary_text_color="#16302a", button_primary_text_color_dark="#16302a",
+)
 
 with gr.Blocks(title="Grammar Checker", theme=theme) as page:
     gr.Markdown("# Grammar Checker\nWrite English text. The model corrects it and shows every change.")
@@ -69,6 +77,9 @@ with gr.Blocks(title="Grammar Checker", theme=theme) as page:
         inputs=[text_box, compare_box],
         outputs=[message_box, diff_box, result_box, table_box, rules_box],
     )
+
+with page.route("How T5 works", "/t5"):
+    build_diagram_page(model)
 
 if __name__ == "__main__":
     page.launch(server_name="127.0.0.1", server_port=7860, share=False)

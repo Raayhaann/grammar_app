@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --board:#1d3a33; --well:#16302a; --rule:#456359; --chalk:#f4f2e8; --dust:#b2c5bc; --yellow:#f7d56b; --coral:#ff9f91;
+    --words: Georgia, "Times New Roman", serif; --plain: "Segoe UI", Tahoma, Arial, sans-serif; }
+  * { box-sizing:border-box; }
+  html { background:var(--board); }
+  body { margin:0; padding:20px 28px 22px; color:var(--chalk); font:16px/1.6 var(--plain); overflow-x:hidden; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+  button:disabled { opacity:.35; cursor:default; }
+  :focus-visible, svg g:focus-visible { outline:2px solid var(--yellow); outline-offset:3px; border-radius:3px; }
+  svg g:focus:not(:focus-visible) { outline:none; }
+  svg { display:block; direction:ltr; }
+  svg text { font-family:var(--words); fill:var(--chalk); text-anchor:middle; }
+  svg .small { font-family:var(--plain); font-size:13px; fill:var(--dust); }
+
+  /* the route through the model */
+  #route .stop { cursor:pointer; }
+  #route .stop text { font-family:var(--plain); font-size:15px; fill:var(--dust); }
+  #route .stop:hover text { fill:var(--chalk); }
+  #route .stop.on text { fill:var(--yellow); font-weight:600; }
+  #route .slat { fill:var(--rule); }
+  #route .stop.on .slat { fill:#8d8a58; }
+  #route .stop.on .slat.lit, #route .stop.on .dot { fill:var(--yellow); }
+  #route .dot { fill:var(--rule); }
+  #route .wire { stroke:var(--rule); stroke-width:2; fill:none; }
+
+  header { min-height:104px; margin:14px 0 6px; }
+  h1 { font-size:25px; line-height:1.3; font-weight:600; margin:0 0 4px; }
+  header p { margin:0; color:var(--dust); max-width:74ch; }
+  header bdi { color:var(--chalk); font-family:var(--words); }
+  #stage { min-height:392px; display:grid; align-content:center; }
+  #stage.split { grid-template-columns:minmax(0,1fr) 212px; gap:30px; align-content:start; }
+  .scroll { overflow-x:auto; direction:ltr; }
+  .sentence { font:44px/1.45 var(--words); direction:ltr; text-align:center; text-wrap:balance; margin:0; }
+  .sentence .prefix { color:var(--yellow); }
+  .sentence del { color:var(--coral); text-decoration-thickness:3px; }
+  .sentence ins { color:var(--yellow); text-decoration:none; }
+  .under { text-align:center; color:var(--dust); margin:18px auto 0; max-width:62ch; }
+
+  .word { cursor:pointer; }
+  .word:hover text { fill:var(--yellow); }
+  .thread { fill:none; stroke:var(--yellow); stroke-linecap:round; }
+  @media (prefers-reduced-motion:no-preference) {
+    .fresh .thread { stroke-dasharray:1; animation:draw .45s ease-out both; }
+    @keyframes draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+  }
+
+  /* controls beside the picture */
+  .side h2 { font-size:15px; font-weight:600; margin:0 0 8px; }
+  .side section + section { margin-top:20px; }
+  .pickers { display:flex; flex-wrap:wrap; gap:12px 26px; margin-top:12px; }
+  .pickers h2 { font-size:15px; font-weight:600; margin:0 0 6px; }
+  .slats, .heads { display:flex; gap:3px; direction:ltr; }
+  .slats button { width:12px; height:30px; background:var(--rule); border-radius:2px; }
+  .slats button:hover { background:#6d8a7f; }
+  .slats button[aria-pressed=true] { background:var(--yellow); }
+  .heads { flex-wrap:wrap; }
+  .heads button { min-width:26px; height:30px; padding:0 4px; font-size:14px; color:var(--dust); border:1px solid var(--rule); border-radius:3px; }
+  .heads button:hover { color:var(--chalk); border-color:var(--dust); }
+  .heads button[aria-pressed=true] { background:var(--yellow); border-color:var(--yellow); color:var(--well); font-weight:600; }
+  .parts { display:grid; gap:0; }
+  .parts > * { display:block; text-align:center; font-size:14px; padding:5px 8px; border:1px solid var(--rule); border-radius:3px; color:var(--dust); direction:ltr; width:100%; }
+  .parts > * + * { margin-top:9px; position:relative; }
+  .parts > * + *::before { content:""; position:absolute; left:50%; top:-10px; height:9px; border-left:1px solid var(--rule); }
+  .parts button:hover { color:var(--chalk); border-color:var(--dust); }
+  .parts .on { border-color:var(--yellow); color:var(--yellow); }
+  .odds { direction:ltr; display:grid; grid-template-columns:auto 1fr auto; gap:5px 9px; align-items:center; font-size:14px; font-variant-numeric:tabular-nums; }
+  .odds b { font:18px/1.25 var(--words); max-width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .odds i { height:9px; background:var(--dust); min-width:1px; border-radius:1px; }
+  .odds .pick { color:var(--yellow); } .odds i.pick { background:var(--yellow); }
+  .says { min-height:26px; margin:6px 0 0; }
+  .says bdi { font-family:var(--words); font-size:18px; color:var(--yellow); }
+  .aside { color:var(--dust); font-size:14px; line-height:1.5; margin:18px 0 0; }
+
+  footer { display:flex; align-items:center; gap:22px; margin-top:16px; padding-top:16px; border-top:1px solid var(--rule); }
+  footer .go { background:var(--chalk); color:var(--well); font-weight:600; padding:8px 22px; border-radius:4px; }
+  footer .go:hover:not(:disabled) { background:var(--yellow); }
+  footer .quiet { color:var(--dust); padding:8px 0; }
+  footer .quiet:hover:not(:disabled) { color:var(--chalk); text-decoration:underline; text-underline-offset:4px; }
+  footer .last { margin-inline-start:auto; }
+  @media (max-width:720px) {
+    body { padding:16px; } #stage.split { grid-template-columns:minmax(0,1fr); } .sentence { font-size:32px; } footer { flex-wrap:wrap; gap:14px; }
+  }
+</style>
+</head>
+<body>
+<nav class="scroll" id="route"></nav>
+<header aria-live="polite" id="head"></header>
+<main id="stage"></main>
+<footer id="foot"></footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), M = D.model;
+const STAGES = ["input", "tokens", "vectors", "encoder", "decoder", "result"];
+const prefixLength = D.input.length - D.sentence_length, hasPrefix = D.prefix.trim() !== "";
+const S = { lang: "ar", stage: 0, step: D.first_change ?? 0, view: "cross", timer: null, word: null,
+  layer: { encoder: M.encoder_layers, decoder: M.decoder_layers }, head: { encoder: 0, decoder: 0 } };
+const big = M.vocabulary.toLocaleString("en");
+
+const TEXT = {
+  ar: {
+    names: ["الجملة", "Tokens", "Vectors", "Encoder", "Decoder", "الناتج"], other: "English",
+    input: ["تدخل الجملة", hasPrefix ? `تُضاف قبلها البادئة <bdi>${D.prefix.trim()}</bdi>. نموذج T5 يؤدي مهام كثيرة بالطريقة نفسها، والبادئة تخبره أن المطلوب هنا تصحيح القواعد.` : "تدخل الجملة كما كُتبت، دون بادئة قبلها."],
+    tokens: ["الكلمات تصبح أرقامًا", `النموذج لا يقرأ الحروف. لكل قطعة رقم ثابت في قاموس من ${big} قطعة، والكلمة النادرة تُقسم إلى أكثر من قطعة. القطعة الأخيرة تعني نهاية الجملة.`],
+    vectors: ["كل رقم يصبح متجهًا", `المتجه ${M.vector} قيمة تعلّمها النموذج أثناء التدريب، وهذه أول ${D.vectors[0].length} منها. الأصفر موجب، والمرجاني سالب. لا أثر للسياق حتى الآن.`],
+    encoder: ["الـ Encoder يقرأ الجملة كاملة", "في كل طبقة تنظر كل كلمة إلى بقية الكلمات وتأخذ منها ما يوضح معناها. اختر كلمة من الصف العلوي وتابع الخيوط."],
+    decoder: ["الـ Decoder يكتب الجملة المصححة", "يكتب قطعة واحدة في كل خطوة، ثم يعيد قراءة ما كتبه قبل القطعة التالية. اختر أي كلمة من الصف السفلي لترى لحظة كتابتها."],
+    result: ["الجملة بعد التصحيح", "النموذج لا يضع علامة على الخطأ، بل يكتب الجملة من جديد. ثم يقارن البرنامج الجملتين ليُظهر ما تغيّر."],
+    layer: "الطبقة", head: "رأس الانتباه", all: "الكل", inside: "داخل كل طبقة", odds: "احتمالات القطعة التالية (Softmax)",
+    reads: (w, l) => `<bdi>${w}</bdi> تنظر أكثر إلى ${l}`, writes: (w, l) => `لكتابة <bdi>${w}</bdi> نظر النموذج أكثر إلى ${l}`,
+    note: "الخيوط تبيّن من أين تأتي المعلومات في هذه الطبقة، وليست تفسيرًا كاملًا للقرار.",
+    beam: "لم تكن الأعلى احتمالًا هنا، لكن Beam Search وجد أن الجملة كاملة أفضل بها.",
+    back: "السابق", next: "التالي", play: "شغّل الكتابة", stop: "أوقف", change: "أول تعديل",
+    same: "لم يغيّر النموذج شيئًا في هذه الجملة.", facts: `كتبها النموذج في ${D.steps.length} خطوة، وفي كل خطوة اختار من ${big} قطعة.`, and: "، ثم "
+  },
+  en: {
+    names: ["Sentence", "Tokens", "Vectors", "Encoder", "Decoder", "Result"], other: "العربية",
+    input: ["The sentence goes in", hasPrefix ? `The prefix <bdi>${D.prefix.trim()}</bdi> is added first. T5 does many tasks in the same way, and the prefix tells it that this one is grammar correction.` : "The sentence goes in as written, with no prefix before it."],
+    tokens: ["Words become numbers", `The model does not read letters. Each piece has a fixed number in a vocabulary of ${big}, and a rare word is split into several pieces. The last piece marks the end of the sentence.`],
+    vectors: ["Each number becomes a vector", `A vector is ${M.vector} values the model learned in training. These are the first ${D.vectors[0].length}. Yellow is positive and coral is negative. Context has no effect yet.`],
+    encoder: ["The encoder reads the whole sentence", "In every layer, each word looks at the others and takes what makes its meaning clearer. Choose a word in the top row and follow the threads."],
+    decoder: ["The decoder writes the corrected sentence", "It writes one piece per step, then reads back what it wrote before the next one. Choose any word in the bottom row to see the moment it was written."],
+    result: ["The corrected sentence", "The model does not mark the mistake. It writes the sentence again, and the program compares the two to show what changed."],
+    layer: "Layer", head: "Attention head", all: "All", inside: "Inside each layer", odds: "Odds for the next piece (softmax)",
+    reads: (w, l) => `<bdi>${w}</bdi> looks most at ${l}`, writes: (w, l) => `To write <bdi>${w}</bdi>, the model looked most at ${l}`,
+    note: "The threads show where information comes from in this layer. They do not fully explain the decision.",
+    beam: "It was not the most likely piece here, but beam search found the whole sentence better with it.",
+    back: "Back", next: "Next", play: "Play the writing", stop: "Stop", change: "First change",
+    same: "The model changed nothing in this sentence.", facts: `The model wrote it in ${D.steps.length} steps, choosing from ${big} pieces each time.`, and: ", then "
+  }
+};
+const t = k => TEXT[S.lang][k], $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const percent = p => p > 0 && p < .001 ? "<0.1%" : (p * 100).toFixed(1) + "%";
+// ▁ at the start of a piece means "a new word starts here". It is shown as a gap instead.
+const word = k => k.text === "<pad>" ? "start" : k.text.replace(/^▁(?=.)/, "");
+const joins = k => !k.text.startsWith("▁") && /^[\p{L}\p{N}'’]/u.test(k.text);
+const current = () => STAGES[S.stage];
+
+/* ---------- where each word stands ---------- */
+const pen = document.createElement("canvas").getContext("2d");
+function place(list, size, room, min = 0) {
+  pen.font = `${size}px Georgia, "Times New Roman", serif`;
+  const w = list.map(k => Math.max(min, pen.measureText(word(k)).width));
+  const gaps = list.map((k, i) => i === 0 ? 0 : joins(k) ? 5 : 24);
+  const need = [...w, ...gaps].reduce((a, b) => a + b, 0) + 24;
+  const open = gaps.filter(g => g > 5).length, spare = Math.min(46, Math.max(0, room - need) / Math.max(1, open));
+  const width = Math.max(room, need), used = need + spare * open;
+  let x = (width - used) / 2 + 12;
+  const at = list.map((k, i) => { x += gaps[i] + (gaps[i] > 5 ? spare : 0); const c = x + w[i] / 2; x += w[i]; return c; });
+  return { at, w, width };
+}
+const room = () => { const st = $("stage"), side = st.classList.contains("split") && innerWidth > 720 ? 242 : 0; return st.clientWidth - side; };
+
+/* ---------- the route at the top ---------- */
+function route() {
+  const W = 880, y = 30, xs = [46, 170, 294, 456, 666, 834], lang = t("names");
+  const stack = (i, n, lit) => { const w = 8, g = 3, all = n * (w + g) - g;
+    return Array.from({ length: n }, (_, k) => `<rect class="slat ${k + 1 === lit ? "lit" : ""}" x="${xs[i] - all / 2 + k * (w + g)}" y="${y - 17}" width="${w}" height="34" rx="1.5"/>`).join(""); };
+  const half = n => (n * 11 - 3) / 2 + 9, e = half(M.encoder_layers), d = half(M.decoder_layers);
+  const wire = (a, b) => `<path class="wire" d="M${a} ${y}H${b}"/>`;
+  $("route").innerHTML = `<svg viewBox="0 0 ${W} 88" width="100%" style="min-width:640px" role="group">
+    ${wire(xs[0] + 14, xs[1] - 14)}${wire(xs[1] + 14, xs[2] - 14)}${wire(xs[2] + 14, xs[3] - e)}${wire(xs[3] + e, xs[4] - d)}${wire(xs[4] + d, xs[5] - 14)}
+    <path class="wire" d="M${xs[4] + d + 14} ${y}V6H${xs[4] - d - 14}V${y - 5}m-5 -6l5 7l5 -7"/>
+    ${STAGES.map((s, i) => `<g class="stop ${i === S.stage ? "on" : ""}" data-stage="${i}" tabindex="0" role="button" aria-label="${lang[i]}">
+      <rect x="${xs[i] - 55}" y="0" width="110" height="88" fill="transparent"/>
+      ${s === "encoder" ? stack(i, M.encoder_layers, S.layer.encoder) : s === "decoder" ? stack(i, M.decoder_layers, S.layer.decoder) : `<circle class="dot" cx="${xs[i]}" cy="${y}" r="7"/>`}
+      <text x="${xs[i]}" y="74">${lang[i]}</text></g>`).join("")}</svg>`;
+}
+
+/* ---------- attention ---------- */
+function weights(who, view, row) {
+  const layer = { encoder: D.encoder_attention, cross: D.cross_attention, self: D.decoder_attention }[view][S.layer[who] - 1], h = S.head[who];
+  const rows = h ? [layer[h - 1][row]] : layer.map(x => x[row]);
+  return rows[0].map((_, j) => rows.reduce((sum, r) => sum + r[j], 0) / rows.length / 1000);
+}
+const thread = (x1, y1, x2, y2, v) => `<path class="thread" pathLength="1" d="M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}" stroke-width="${(.8 + 8 * v).toFixed(2)}" opacity="${(.1 + .85 * v).toFixed(2)}"/>`;
+function looked(sentence, w0, list, w) {
+  const top = w.map((v, j) => [v, list[j]]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([v, k]) => `<bdi>${esc(word(k))}</bdi> (${Math.round(v * 100)}%)`).join(t("and"));
+  return `<p class="says">${t(sentence)(esc(w0), top)}</p>`;
+}
+function seen(list, p, w, y, yPercent) {
+  const max = Math.max(...w, .001);
+  return list.map((k, j) => `<text x="${p.at[j]}" y="${y}" font-size="25" opacity="${(.42 + .58 * w[j] / max).toFixed(2)}">${esc(word(k))}</text>
+    <text class="small" x="${p.at[j]}" y="${yPercent}">${Math.round(w[j] * 100)}%</text>`).join("");
+}
+function encoderPicture() {
+  const r = S.word ?? prefixLength + (D.first_change !== null && D.first_change < D.sentence_length ? D.first_change : 0);
+  const w = weights("encoder", "encoder", r), max = Math.max(...w, .001), p = place(D.input, 25, room(), 24);
+  return `<div class="scroll"><svg width="${p.width}" height="290" class="${fresh}">
+    ${w.map((v, j) => thread(p.at[r], 50, p.at[j], 226, v / max)).join("")}
+    ${D.input.map((k, i) => `<g class="word" data-word="${i}" tabindex="0" role="button" aria-label="${esc(word(k))}"><rect x="${p.at[i] - p.w[i] / 2 - 6}" y="4" width="${p.w[i] + 12}" height="42" fill="transparent"/>
+      <text x="${p.at[i]}" y="34" font-size="25" ${i === r ? 'style="fill:var(--yellow)"' : ""}>${esc(word(k))}</text>${i === r ? `<path d="M${p.at[i] - p.w[i] / 2} 45h${p.w[i]}" stroke="#f7d56b" stroke-width="2.5"/>` : ""}</g>`).join("")}
+    ${seen(D.input, p, w, 254, 280)}</svg></div>${looked("reads", word(D.input[r]), D.input, w)}`;
+}
+function decoderPicture() {
+  const i = S.step, cross = S.view === "cross", list = cross ? D.input : D.decoder_input.slice(0, i + 1);
+  const w = weights("decoder", S.view, i).slice(0, list.length), max = Math.max(...w, .001);
+  const out = D.steps.map(s => s.chosen), a = place(list, 25, room(), 24), b = place(out, 27, room(), 16), width = Math.max(a.width, b.width);
+  const da = (width - a.width) / 2, db = (width - b.width) / 2; a.at = a.at.map(x => x + da); b.at = b.at.map(x => x + db);
+  return `<div class="scroll"><svg width="${width}" height="290" class="${fresh}">
+    ${w.map((v, j) => thread(b.at[i], 236, a.at[j], 66, v / max)).join("")}
+    ${seen(list, a, w, 54, 24)}
+    ${out.map((k, j) => { const x = b.at[j], half = b.w[j] / 2;
+      return `<g class="word" data-step="${j}" tabindex="0" role="button" aria-label="${t("names")[4]} ${j + 1}: ${esc(word(k))}"><rect x="${x - half - 8}" y="240" width="${b.w[j] + 16}" height="44" rx="3" fill="${j === i ? "#f7d56b" : "transparent"}"/>
+        ${j <= i ? `<text x="${x}" y="271" font-size="27" ${j === i ? 'style="fill:#16302a"' : ""}>${esc(word(k))}</text>` : `<path d="M${x - half} 273h${b.w[j]}" stroke="#6d8a7f" stroke-width="2"/>`}</g>`; }).join("")}
+    </svg></div>${looked("writes", word(out[i]), list, w)}`;
+}
+function pickers(who, layers) {
+  const l = S.layer[who], h = S.head[who];
+  return `<div class="pickers"><section><h2>${t("layer")} ${l} / ${layers}</h2><div class="slats">${Array.from({ length: layers }, (_, k) => `<button data-layer="${k + 1}" aria-pressed="${k + 1 === l}" aria-label="${t("layer")} ${k + 1}"></button>`).join("")}</div></section>
+    <section><h2>${t("head")}</h2><div class="heads"><button data-head="0" aria-pressed="${h === 0}">${t("all")}</button>${Array.from({ length: M.heads }, (_, k) => `<button data-head="${k + 1}" aria-pressed="${k + 1 === h}">${k + 1}</button>`).join("")}</div></section></div>`;
+}
+function odds() {
+  const s = D.steps[S.step], rows = s.top.some(k => k.id === s.chosen.id) ? s.top : [...s.top.slice(0, 4), s.chosen];
+  return `<section><h2>${t("odds")}</h2><div class="odds">${rows.map(k => { const c = k.id === s.chosen.id ? 'class="pick"' : "";
+    return `<b ${c} title="${esc(k.text)}">${esc(word(k))}</b><i ${c} style="width:${k.p * 100}%"></i><span ${c}>${esc(percent(k.p))}</span>`; }).join("")}</div>${s.top[0].id !== s.chosen.id ? `<p class="aside" style="margin-top:8px">${t("beam")}</p>` : ""}</section>`;
+}
+
+/* ---------- the picture for each stage ---------- */
+function columns(withVectors) {
+  const p = place(D.input, 28, room(), withVectors ? 34 : 46), n = D.vectors[0].length, cell = 8, top = 118;
+  const max = Math.max(...D.vectors.flat().map(Math.abs));
+  return `<div class="scroll"><svg width="${p.width}" height="${withVectors ? 392 : 190}">${D.input.map((k, i) => { const x = p.at[i];
+    return `<text x="${x}" y="32" font-size="28">${esc(word(k))}</text><path d="M${x} 48v${withVectors ? 18 : 62}" stroke="#456359" stroke-width="2"/>
+      <text x="${x}" y="${withVectors ? 88 : 142}" font-size="${withVectors ? 16 : 25}" style="font-family:var(--plain);fill:${withVectors ? "var(--dust)" : "var(--yellow)"}">${k.id}</text>`
+      + (withVectors ? D.vectors[i].map((v, c) => `<rect x="${x - 17}" y="${top + c * cell - 14}" width="34" height="${cell - 1}" fill="${v > 0 ? "#f7d56b" : "#ff9f91"}" opacity="${(.06 + .94 * Math.abs(v) / max).toFixed(2)}"><title>${v}</title></rect>`).join("")
+        + `<text class="small" x="${x}" y="${top + n * cell + 6}">⋮</text>` : ""); }).join("")}</svg></div>`;
+}
+const PICTURE = {
+  input: () => `<p class="sentence">${hasPrefix ? `<span class="prefix">${esc(D.prefix.trim())}</span> ` : ""}${esc(D.sentence)}</p>`,
+  tokens: () => columns(false),
+  vectors: () => columns(true),
+  encoder: () => `<div>${encoderPicture()}${pickers("encoder", M.encoder_layers)}</div><div class="side"><section><h2>${t("inside")}</h2><div class="parts"><span class="on">Self-attention</span><span>Feed-forward</span></div><p class="aside">${t("note")}</p></section></div>`,
+  decoder: () => `<div>${decoderPicture()}${pickers("decoder", M.decoder_layers)}</div><div class="side">${odds()}
+    <section><h2>${t("inside")}</h2><div class="parts"><button data-view="self" class="${S.view === "self" ? "on" : ""}" aria-pressed="${S.view === "self"}">Masked self-attention</button><button data-view="cross" class="${S.view === "cross" ? "on" : ""}" aria-pressed="${S.view === "cross"}">Cross-attention</button><span>Feed-forward</span></div><p class="aside">${t("note")}</p></section></div>`,
+  result: () => { const changed = D.diff.some(([, kind]) => kind);
+    return `<div><p class="sentence">${D.diff.map(([x, kind]) => kind === "removed" ? `<del>${esc(x.trimEnd())}</del>` : kind === "added" ? `<ins>${esc(x.trimEnd())}</ins>` : esc(x.trimEnd())).join(" ")}</p>
+      <p class="under">${changed ? "" : t("same") + " "}${t("facts")}</p></div>`; }
+};
+
+let fresh = "fresh"; // the threads are drawn in after a click, not after a resize
+function draw(keep) {
+  const s = current(), [title, intro] = t(s);
+  document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
+  $("head").innerHTML = `<h1>${title}</h1><p>${intro}</p>`;
+  $("stage").className = s === "encoder" || s === "decoder" ? "split" : "";
+  route();
+  $("stage").innerHTML = PICTURE[s]();
+  $("foot").innerHTML = `<button class="go" id="next" ${S.stage === 5 ? "disabled" : ""}>${t("next")}</button><button class="quiet" id="back" ${S.stage === 0 ? "disabled" : ""}>${t("back")}</button>
+    ${s === "decoder" ? `<button class="quiet" id="play">${S.timer ? t("stop") : t("play")}</button>${D.first_change === null ? "" : `<button class="quiet" id="change">${t("change")}</button>`}` : ""}
+    <button class="quiet last" id="lang">${t("other")}</button>`;
+  const again = keep && document.querySelector(keep);
+  if (again) again.focus({ preventScroll: true });
+}
+
+/* ---------- actions ---------- */
+const stop = () => { clearInterval(S.timer); S.timer = null; };
+const go = i => { stop(); S.stage = Math.max(0, Math.min(5, i)); };
+function play() {
+  if (S.timer) return stop();
+  if (S.step === D.steps.length - 1) S.step = 0;
+  S.timer = setInterval(() => { S.step++; if (S.step >= D.steps.length - 1) { S.step = D.steps.length - 1; stop(); } draw(document.activeElement?.id === "play" && "#play"); }, 1400);
+}
+const ACTIONS = { next: () => go(S.stage + 1), back: () => go(S.stage - 1), play, change: () => { stop(); S.step = D.first_change; }, lang: () => { S.lang = S.lang === "ar" ? "en" : "ar"; } };
+document.addEventListener("click", e => {
+  const hit = e.target.closest("button, .stop, .word"); if (!hit) return;
+  const [key, value] = Object.entries(hit.dataset)[0] ?? [];
+  if (key === "stage") go(+value);
+  else if (key === "word") S.word = +value;
+  else if (key === "step") { stop(); S.step = +value; }
+  else if (key === "layer") S.layer[current()] = +value;
+  else if (key === "head") S.head[current()] = +value;
+  else if (key === "view") S.view = value;
+  else ACTIONS[hit.id]();
+  // Keep the focus in place for keyboard users only.
+  draw(e.detail === 0 && (key ? `[data-${key}="${value}"]` : "#" + hit.id));
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".stop, .word")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+  // Page Down and Page Up are the keys that presentation remotes send.
+  if (e.key === "PageDown" || e.key === "PageUp") { e.preventDefault(); go(S.stage + (e.key === "PageDown" ? 1 : -1)); draw(); }
+});
+let seenWidth = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== seenWidth) { seenWidth = innerWidth; fresh = ""; draw(); fresh = "fresh"; } });
+draw();
+new ResizeObserver(() => { if (window.frameElement) window.frameElement.style.height = document.body.offsetHeight + "px"; }).observe(document.body);
+</script>
+</body>
+</html>
